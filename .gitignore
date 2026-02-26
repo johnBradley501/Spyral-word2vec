@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+
+# Trained models and generated output
+*.model
+*.model.wv.vectors.npy
+*.model.syn1neg.npy
+network_data.json
+plato_republic_word2vec.json
+
+# Data files
+files/
+
+# OS / editor
+.DS_Store
+*.tmp.*
+
+# Archives
+*.zip

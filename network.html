@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Word2Vec Network Visualization</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            overflow: hidden;
+        }
+
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+
+        #sidebar {
+            width: 300px;
+            padding: 20px;
+            background: #fff;
+            border-right: 1px solid #ddd;
+            overflow-y: auto;
+        }
+
+        h1 {
+            font-size: 1.4em;
+            margin-bottom: 10px;
+            color: #e67e22;
+        }
+
+        h2 {
+            font-size: 1.1em;
+            margin: 20px 0 10px 0;
+            color: #fff;
+            background: #e67e22;
+            padding: 8px 12px;
+            border-radius: 4px;
+        }
+
+        #graph {
+            flex: 1;
+            background: #ffffff;
+        }
+
+        .node {
+            cursor: pointer;
+        }
+
+        .node circle {
+            stroke: #fff;
+            stroke-width: 1.5px;
+        }
+
+        .node text {
+            font-size: 10px;
+            fill: #333;
+            pointer-events: none;
+        }
+
+        .node.center circle {
+            fill: #e67e22;
+        }
+
+        .node.similar circle {
+            fill: #3498db;
+        }
+
+        .link {
+            stroke: #ccc;
+            stroke-opacity: 0.6;
+        }
+
+        .link:hover {
+            stroke: #e67e22;
+            stroke-opacity: 1;
+        }
+
+        #info {
+            font-size: 0.9em;
+            line-height: 1.6;
+            color: #666;
+        }
+
+        #word-info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            display: none;
+        }
+
+        #word-info h3 {
+            color: #e67e22;
+            margin-bottom: 10px;
+        }
+
+        #word-info ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        #word-info li {
+            padding: 4px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        #word-info .similarity {
+            float: right;
+            color: #3498db;
+            font-family: monospace;
+        }
+
+        #controls {
+            margin-top: 20px;
+        }
+
+        button {
+            background: #e67e22;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px 0;
+            width: 100%;
+            font-size: 0.9em;
+        }
+
+        button:hover {
+            background: #ff6b6b;
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        .file-label {
+            display: block;
+            background: #3498db;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            text-align: center;
+            margin: 5px 0;
+        }
+
+        .file-label:hover {
+            background: #2980b9;
+        }
+
+        #settings {
+            margin: 10px 0;
+        }
+
+        .setting {
+            margin: 15px 0;
+        }
+
+        .setting label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+            color: #555;
+        }
+
+        .setting input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .setting input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #e67e22;
+            cursor: pointer;
+        }
+
+        .setting input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #e67e22;
+            cursor: pointer;
+            border: none;
+        }
+
+        #status {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            font-size: 0.85em;
+            border: 1px solid #ddd;
+        }
+
+        .legend {
+            margin-top: 20px;
+            font-size: 0.85em;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 10px;
+            border: 1.5px solid white;
+            box-shadow: 0 0 2px rgba(0,0,0,0.3);
+        }
+
+        .legend-dot.center {
+            background: #e67e22;
+        }
+
+        .legend-dot.similar {
+            background: #3498db;
+        }
+
+        #tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        /* Context Menu */
+        #context-menu {
+            position: absolute;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            padding: 5px 0;
+            display: none;
+            z-index: 1000;
+            min-width: 180px;
+        }
+
+        #context-menu .menu-item {
+            padding: 10px 16px;
+            cursor: pointer;
+            font-size: 13px;
+            color: #333;
+        }
+
+        #context-menu .menu-item:hover {
+            background: #f5f5f5;
+        }
+
+        #context-menu .menu-item.danger {
+            color: #e67e22;
+        }
+
+        #context-menu .menu-divider {
+            height: 1px;
+            background: #eee;
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="sidebar">
+            <h1>Word2Vec Network</h1>
+            <p id="info">
+                Visualizes semantic relationships between words. Right-click (Ctrl+click) on nodes for options.
+            </p>
+
+            <h2>Load Data</h2>
+            <input type="file" id="file-input" accept=".json">
+            <label for="file-input" class="file-label">Choose JSON File</label>
+            <div id="status">No data loaded</div>
+
+            <h2>Graph Settings</h2>
+            <div id="settings">
+                <div class="setting">
+                    <label for="center-slider">Center words: <span id="center-value">10</span></label>
+                    <input type="range" id="center-slider" min="1" max="20" value="10">
+                </div>
+                <div class="setting">
+                    <label for="similar-slider">Similar words: <span id="similar-value">5</span></label>
+                    <input type="range" id="similar-slider" min="1" max="10" value="5">
+                </div>
+            </div>
+
+            <h2>Controls</h2>
+            <div id="controls">
+                <button id="reset-btn">Reset View</button>
+                <button id="freeze-btn">Freeze Layout</button>
+                <button id="layout-btn">Switch to Force Layout</button>
+            </div>
+            <div id="pca-info" style="margin-top: 10px; font-size: 0.8em; color: #666;"></div>
+
+            <div class="legend">
+                <h2>Legend</h2>
+                <div class="legend-item">
+                    <div class="legend-dot center"></div>
+                    <span>Top content words</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-dot similar"></div>
+                    <span>Similar words</span>
+                </div>
+            </div>
+
+            <div id="word-info">
+                <h3 id="selected-word"></h3>
+                <ul id="similar-list"></ul>
+            </div>
+        </div>
+        <div id="graph"></div>
+    </div>
+    <div id="tooltip"></div>
+    <div id="context-menu">
+        <div class="menu-item" id="menu-expand">Expand similar words</div>
+        <div class="menu-divider"></div>
+        <div class="menu-item danger" id="menu-remove">Remove node</div>
+    </div>
+
+    <script>
+        let simulation;
+        let frozen = false;
+        let fullData = null;
+        let currentNodes = [];
+        let currentLinks = [];
+        let selectedNode = null;
+        let similarityLookup = {};
+        let pcaLookup = {};
+        let usePCALayout = true;  // Use PCA positions by default
+
+        // Initialize SVG
+        const graphDiv = document.getElementById('graph');
+        const width = graphDiv.clientWidth;
+        const height = graphDiv.clientHeight;
+
+        const svg = d3.select('#graph')
+            .append('svg')
+            .attr('width', '100%')
+            .attr('height', '100%')
+            .attr('viewBox', [0, 0, width, height]);
+
+        // Add zoom behavior
+        const g = svg.append('g');
+
+        svg.call(d3.zoom()
+            .scaleExtent([0.1, 4])
+            .on('zoom', (event) => {
+                g.attr('transform', event.transform);
+            }));
+
+        // Tooltip
+        const tooltip = d3.select('#tooltip');
+        const contextMenu = document.getElementById('context-menu');
+
+        // Hide context menu on click elsewhere
+        document.addEventListener('click', () => {
+            contextMenu.style.display = 'none';
+        });
+
+        // Context menu actions
+        document.getElementById('menu-expand').addEventListener('click', () => {
+            if (selectedNode) {
+                expandNode(selectedNode);
+            }
+            contextMenu.style.display = 'none';
+        });
+
+        document.getElementById('menu-remove').addEventListener('click', () => {
+            if (selectedNode) {
+                removeNode(selectedNode);
+            }
+            contextMenu.style.display = 'none';
+        });
+
+        function expandNode(node) {
+            const wordId = node.id;
+            const similar = similarityLookup[wordId];
+
+            if (!similar || similar.length === 0) {
+                alert(`No similarity data available for "${wordId}"`);
+                return;
+            }
+
+            const existingIds = new Set(currentNodes.map(n => n.id));
+
+            // Add new nodes and links
+            similar.slice(0, 5).forEach((item, rank) => {
+                if (!existingIds.has(item.word)) {
+                    // Get PCA coordinates if available
+                    const pcaCoords = pcaLookup[item.word];
+                    const newNode = {
+                        id: item.word,
+                        type: 'similar'
+                    };
+
+                    if (pcaCoords && usePCALayout) {
+                        newNode.px = pcaCoords.px;
+                        newNode.py = pcaCoords.py;
+                        newNode.x = pcaCoords.px;
+                        newNode.y = pcaCoords.py;
+                    } else {
+                        newNode.x = node.x + (Math.random() - 0.5) * 100;
+                        newNode.y = node.y + (Math.random() - 0.5) * 100;
+                    }
+
+                    currentNodes.push(newNode);
+                    existingIds.add(item.word);
+                }
+
+                // Add link if it doesn't exist
+                const linkExists = currentLinks.some(l =>
+                    (l.source.id === wordId && l.target.id === item.word) ||
+                    (l.source === wordId && l.target === item.word)
+                );
+                if (!linkExists) {
+                    currentLinks.push({
+                        source: wordId,
+                        target: item.word,
+                        similarity: item.similarity,
+                        rank: rank
+                    });
+                }
+            });
+
+            renderGraph();
+        }
+
+        function removeNode(node) {
+            const nodeId = node.id;
+
+            // Remove the node
+            currentNodes = currentNodes.filter(n => n.id !== nodeId);
+
+            // Remove links connected to this node
+            currentLinks = currentLinks.filter(l => {
+                const sourceId = typeof l.source === 'object' ? l.source.id : l.source;
+                const targetId = typeof l.target === 'object' ? l.target.id : l.target;
+                return sourceId !== nodeId && targetId !== nodeId;
+            });
+
+            // Remove orphan nodes (nodes with no links)
+            const connectedIds = new Set();
+            currentLinks.forEach(l => {
+                connectedIds.add(typeof l.source === 'object' ? l.source.id : l.source);
+                connectedIds.add(typeof l.target === 'object' ? l.target.id : l.target);
+            });
+
+            // Keep center nodes even if orphaned, remove orphaned similar nodes
+            currentNodes = currentNodes.filter(n =>
+                n.type === 'center' || connectedIds.has(n.id)
+            );
+
+            renderGraph();
+        }
+
+        // Slider controls
+        const centerSlider = document.getElementById('center-slider');
+        const similarSlider = document.getElementById('similar-slider');
+        const centerValue = document.getElementById('center-value');
+        const similarValue = document.getElementById('similar-value');
+
+        centerSlider.addEventListener('input', function() {
+            centerValue.textContent = this.value;
+            if (fullData) renderFilteredData();
+        });
+
+        similarSlider.addEventListener('input', function() {
+            similarValue.textContent = this.value;
+            if (fullData) renderFilteredData();
+        });
+
+        function renderFilteredData() {
+            const numCenter = parseInt(centerSlider.value);
+            const numSimilar = parseInt(similarSlider.value);
+
+            // Filter center nodes by rank
+            const centerNodes = fullData.nodes
+                .filter(n => n.type === 'center' && n.rank < numCenter);
+            const centerIds = new Set(centerNodes.map(n => n.id));
+
+            // Filter links: only from visible center nodes, and by similar rank
+            const filteredLinks = fullData.links.filter(l => {
+                const sourceId = typeof l.source === 'object' ? l.source.id : l.source;
+                return centerIds.has(sourceId) && l.rank < numSimilar;
+            });
+
+            // Get all target node IDs from filtered links
+            const targetIds = new Set();
+            filteredLinks.forEach(l => {
+                const targetId = typeof l.target === 'object' ? l.target.id : l.target;
+                targetIds.add(targetId);
+            });
+
+            // Get similar nodes that are targets of filtered links
+            const similarNodes = fullData.nodes
+                .filter(n => n.type === 'similar' && targetIds.has(n.id));
+
+            // Also include center nodes that appear as targets
+            const centerTargetNodes = fullData.nodes
+                .filter(n => n.type === 'center' && targetIds.has(n.id) && !centerIds.has(n.id));
+
+            // Combine all nodes
+            const filteredNodes = [...centerNodes, ...similarNodes, ...centerTargetNodes];
+            const allNodeIds = new Set(filteredNodes.map(n => n.id));
+
+            // Final filter: only keep links where both source and target exist
+            const validLinks = filteredLinks.filter(l => {
+                const sourceId = typeof l.source === 'object' ? l.source.id : l.source;
+                const targetId = typeof l.target === 'object' ? l.target.id : l.target;
+                return allNodeIds.has(sourceId) && allNodeIds.has(targetId);
+            });
+
+            // Create fresh copies
+            currentNodes = filteredNodes.map(n => ({...n}));
+            currentLinks = validLinks.map(l => ({
+                source: typeof l.source === 'object' ? l.source.id : l.source,
+                target: typeof l.target === 'object' ? l.target.id : l.target,
+                similarity: l.similarity,
+                rank: l.rank
+            }));
+
+            renderGraph();
+        }
+
+        // File input handler
+        document.getElementById('file-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        setFullData(data);
+                        document.getElementById('status').textContent = `Loaded: ${file.name}`;
+                    } catch (err) {
+                        document.getElementById('status').textContent = `Error: ${err.message}`;
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        function setFullData(data) {
+            fullData = data;
+            similarityLookup = data.similarityLookup || {};
+            pcaLookup = data.pcaLookup || {};
+
+            // Update slider max values based on data
+            if (data.maxCenterWords) {
+                centerSlider.max = data.maxCenterWords;
+            }
+            if (data.maxSimilarWords) {
+                similarSlider.max = data.maxSimilarWords;
+            }
+
+            // Show PCA variance info
+            if (data.pcaVariance) {
+                const total = (data.pcaVariance[0] + data.pcaVariance[1]) * 100;
+                document.getElementById('pca-info').textContent =
+                    `PCA: ${(data.pcaVariance[0]*100).toFixed(1)}% + ${(data.pcaVariance[1]*100).toFixed(1)}% = ${total.toFixed(1)}% variance`;
+            }
+
+            renderFilteredData();
+        }
+
+        // Reset button
+        document.getElementById('reset-btn').addEventListener('click', function() {
+            svg.transition().duration(750).call(
+                d3.zoom().transform,
+                d3.zoomIdentity
+            );
+            if (fullData) {
+                renderFilteredData();
+            }
+        });
+
+        // Freeze button
+        document.getElementById('freeze-btn').addEventListener('click', function() {
+            frozen = !frozen;
+            this.textContent = frozen ? 'Unfreeze Layout' : 'Freeze Layout';
+            if (simulation) {
+                if (frozen) {
+                    simulation.stop();
+                } else {
+                    simulation.alpha(0.3).restart();
+                }
+            }
+        });
+
+        // Layout toggle button
+        document.getElementById('layout-btn').addEventListener('click', function() {
+            usePCALayout = !usePCALayout;
+            this.textContent = usePCALayout ? 'Switch to Force Layout' : 'Switch to PCA Layout';
+            if (fullData) {
+                renderFilteredData();
+            }
+        });
+
+        function renderGraph() {
+            // Clear existing
+            g.selectAll('*').remove();
+
+            // Hide word info panel
+            document.getElementById('word-info').style.display = 'none';
+
+            if (currentNodes.length === 0) return;
+
+            // Set initial positions from PCA coordinates if available
+            if (usePCALayout) {
+                currentNodes.forEach(node => {
+                    if (node.px !== undefined && node.py !== undefined) {
+                        node.x = node.px;
+                        node.y = node.py;
+                        node.fx = node.px;  // Fix position
+                        node.fy = node.py;
+                    }
+                });
+            } else {
+                // Release fixed positions for force layout
+                currentNodes.forEach(node => {
+                    node.fx = null;
+                    node.fy = null;
+                });
+            }
+
+            // Create simulation
+            simulation = d3.forceSimulation(currentNodes)
+                .force('link', d3.forceLink(currentLinks).id(d => d.id).distance(60))
+                .force('charge', d3.forceManyBody().strength(usePCALayout ? -30 : -150))
+                .force('collision', d3.forceCollide().radius(20));
+
+            // Only add centering forces for force layout
+            if (!usePCALayout) {
+                simulation
+                    .force('center', d3.forceCenter(width / 2, height / 2))
+                    .force('radial', d3.forceRadial(Math.min(width, height) / 3, width / 2, height / 2).strength(0.1))
+                    .force('boundary', function() {
+                        const padding = 50;
+                        for (let node of currentNodes) {
+                            if (node.x < padding) node.vx += 2;
+                            if (node.x > width - padding) node.vx -= 2;
+                            if (node.y < padding) node.vy += 2;
+                            if (node.y > height - padding) node.vy -= 2;
+                        }
+                    });
+            }
+
+            // Draw links
+            const link = g.append('g')
+                .selectAll('line')
+                .data(currentLinks)
+                .join('line')
+                .attr('class', 'link')
+                .attr('stroke-width', d => Math.max(1, d.similarity * 3));
+
+            // Draw nodes
+            const node = g.append('g')
+                .selectAll('g')
+                .data(currentNodes)
+                .join('g')
+                .attr('class', d => `node ${d.type}`)
+                .call(d3.drag()
+                    .on('start', dragstarted)
+                    .on('drag', dragged)
+                    .on('end', dragended));
+
+            // Smaller circles: 8px for similar, 10px for center
+            node.append('circle')
+                .attr('r', d => d.type === 'center' ? 10 : 8);
+
+            node.append('text')
+                .text(d => d.id)
+                .attr('dy', d => d.type === 'center' ? 20 : 18)
+                .attr('text-anchor', 'middle');
+
+            // Hover effects
+            node.on('mouseover', function(event, d) {
+                tooltip.style('opacity', 1)
+                    .html(`<strong>${d.id}</strong><br>Type: ${d.type === 'center' ? 'Top word' : 'Similar word'}`)
+                    .style('left', (event.pageX + 10) + 'px')
+                    .style('top', (event.pageY - 10) + 'px');
+
+                // Highlight connected links
+                link.style('stroke', l =>
+                    (l.source.id === d.id || l.target.id === d.id) ? '#e67e22' : '#ccc'
+                ).style('stroke-opacity', l =>
+                    (l.source.id === d.id || l.target.id === d.id) ? 1 : 0.3
+                );
+            })
+            .on('mouseout', function() {
+                tooltip.style('opacity', 0);
+                link.style('stroke', '#ccc').style('stroke-opacity', 0.6);
+            })
+            .on('click', function(event, d) {
+                showWordInfo(d, currentLinks);
+            })
+            .on('contextmenu', function(event, d) {
+                event.preventDefault();
+                selectedNode = d;
+                contextMenu.style.display = 'block';
+                contextMenu.style.left = event.pageX + 'px';
+                contextMenu.style.top = event.pageY + 'px';
+            });
+
+            // Update positions
+            simulation.on('tick', () => {
+                link
+                    .attr('x1', d => d.source.x)
+                    .attr('y1', d => d.source.y)
+                    .attr('x2', d => d.target.x)
+                    .attr('y2', d => d.target.y);
+
+                node.attr('transform', d => `translate(${d.x},${d.y})`);
+            });
+
+            if (frozen) {
+                simulation.stop();
+            }
+
+            function dragstarted(event) {
+                if (!event.active && !frozen) simulation.alphaTarget(0.3).restart();
+                event.subject.fx = event.subject.x;
+                event.subject.fy = event.subject.y;
+            }
+
+            function dragged(event) {
+                event.subject.fx = event.x;
+                event.subject.fy = event.y;
+            }
+
+            function dragended(event) {
+                if (!event.active && !frozen) simulation.alphaTarget(0);
+                if (!frozen) {
+                    event.subject.fx = null;
+                    event.subject.fy = null;
+                }
+            }
+        }
+
+        function showWordInfo(node, links) {
+            const wordInfo = document.getElementById('word-info');
+            const selectedWord = document.getElementById('selected-word');
+            const similarList = document.getElementById('similar-list');
+
+            selectedWord.textContent = node.id;
+            similarList.innerHTML = '';
+
+            // Find connected words from current links
+            const connected = links
+                .filter(l => l.source.id === node.id || l.target.id === node.id)
+                .map(l => ({
+                    word: l.source.id === node.id ? l.target.id : l.source.id,
+                    similarity: l.similarity
+                }))
+                .sort((a, b) => b.similarity - a.similarity);
+
+            connected.forEach(c => {
+                const li = document.createElement('li');
+                li.innerHTML = `${c.word} <span class="similarity">${c.similarity.toFixed(3)}</span>`;
+                similarList.appendChild(li);
+            });
+
+            wordInfo.style.display = 'block';
+        }
+
+        // Try to load default data file
+        fetch('network_data.json')
+            .then(response => response.json())
+            .then(data => {
+                setFullData(data);
+                document.getElementById('status').textContent = 'Loaded: network_data.json';
+            })
+            .catch(() => {
+                document.getElementById('status').textContent = 'No default data. Please load a JSON file.';
+            });
+    </script>
+</body>
+</html>

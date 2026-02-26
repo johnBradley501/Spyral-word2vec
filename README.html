@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>README</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; line-height: 1.6; }
+        code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; }
+        pre { background: #f4f4f4; padding: 16px; overflow-x: auto; border-radius: 6px; }
+        pre code { padding: 0; }
+        table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+        th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+        th { background: #f4f4f4; }
+        h1, h2, h3 { margin-top: 24px; }
+    </style>
+</head>
+<body>
+<h1>Text Word2Vec Analyzer</h1>
+<p>A Python program that trains Word2Vec models on text files to explore semantic relationships between words.</p>
+<h2>Requirements</h2>
+<ul>
+<li>Python 3.8+</li>
+<li>gensim</li>
+<li>scikit-learn</li>
+<li>numpy</li>
+</ul>
+<p>Install dependencies:</p>
+<pre><code class="language-bash">pip install gensim scikit-learn numpy
+</code></pre>
+<h2>Files</h2>
+<ul>
+<li><code>texts_word2vec.py</code> - Main program</li>
+<li><code>files/</code> - Directory containing text files to analyze</li>
+<li><code>*_word2vec.model</code> - Trained models (generated after running)</li>
+</ul>
+<h2>Usage</h2>
+<ol>
+<li>Place text files (<code>.txt</code>) in the <code>files/</code> directory</li>
+<li>Run the program:</li>
+</ol>
+<pre><code class="language-bash">python3 texts_word2vec.py
+</code></pre>
+<ol>
+<li>Select a text file from the list:</li>
+</ol>
+<pre><code>============================================================
+Available Text Files
+============================================================
+  1. plato_republic.txt (1.2 MB)
+  2. moby_dick.txt (1.3 MB)
+  3. war_and_peace.txt (3.2 MB)
+------------------------------------------------------------
+Select a file (1-3): 1
+</code></pre>
+<p>The program will:
+1. Load and preprocess the selected text
+2. Train a Word2Vec model
+3. Save the model as <code>&lt;filename&gt;_word2vec.model</code>
+4. Enter interactive mode for exploration</p>
+<h2>Interactive Commands</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Description</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>similar &lt;word&gt;</code></td>
+<td>Find words with similar meanings</td>
+<td><code>similar justice</code></td>
+</tr>
+<tr>
+<td><code>analogy &lt;a&gt; &lt;b&gt; &lt;c&gt;</code></td>
+<td>Compute word analogies (a:b :: c:?)</td>
+<td><code>analogy man king woman</code></td>
+</tr>
+<tr>
+<td><code>vector &lt;word&gt;</code></td>
+<td>Display word vector (first 10 dimensions)</td>
+<td><code>vector soul</code></td>
+</tr>
+<tr>
+<td><code>conc &lt;word&gt;</code></td>
+<td>Show concordance (keyword in context)</td>
+<td><code>conc justice</code></td>
+</tr>
+<tr>
+<td><code>themes [n]</code></td>
+<td>Discover n themes via clustering (default 10)</td>
+<td><code>themes 15</code></td>
+</tr>
+<tr>
+<td><code>voyant</code></td>
+<td>Open text in Voyant Tools for visualization</td>
+<td><code>voyant</code></td>
+</tr>
+<tr>
+<td><code>vocab [n]</code></td>
+<td>Show top n vocabulary words (default 50)</td>
+<td><code>vocab 100</code></td>
+</tr>
+<tr>
+<td><code>quit</code></td>
+<td>Exit the program</td>
+<td><code>quit</code></td>
+</tr>
+</tbody>
+</table>
+<h2>Concordance</h2>
+<p>The <code>conc</code> command displays a keyword-in-context (KWIC) concordance, showing each occurrence of a word with 10 words on either side:</p>
+<pre><code>&gt; conc justice
+
+Concordance for 'justice' (363 occurrences):
+--------------------------------------------------------------------------------
+         the search after [JUSTICE] the nature of which is first
+    sophistical notions of [JUSTICE] and concluding like some of the
+</code></pre>
+<p>This helps you see how a word is used in different contexts throughout the text.</p>
+<h2>Theme Discovery</h2>
+<p>The <code>themes</code> command uses K-means clustering on word vectors to discover semantic themes:</p>
+<pre><code>&gt; themes 10
+
+Discovered Themes (10 clusters)
+============================================================
+
+Theme 1:
+  justice, injustice, good, evil, just, unjust, man, better
+
+Theme 2:
+  thrasymachus, socrates, adeimantus, answer, agree, suppose
+...
+</code></pre>
+<p>Words that appear in similar contexts cluster together, revealing the text's major concerns.</p>
+<p>Adjust the number of clusters with <code>themes 15</code> or <code>themes 5</code> to see different granularities.</p>
+<h2>Voyant Tools Integration</h2>
+<p>The <code>voyant</code> command opens <a href="https://voyant-tools.org/">Voyant Tools</a> for additional text analysis and visualization:</p>
+<pre><code>&gt; voyant
+
+Voyant Tools opened in browser.
+File path copied to clipboard: /path/to/files/plato_republic.txt
+
+To upload the text:
+  1. Click 'Upload' in Voyant
+  2. Drag 'plato_republic.txt' from the Finder window to Voyant
+     OR click 'Choose File' and paste the path (Cmd+Shift+G, then Cmd+V)
+</code></pre>
+<p>The command:
+- Opens Voyant Tools in your browser
+- Copies the full file path to your clipboard
+- Opens Finder with the text file selected for easy drag-and-drop</p>
+<p>Voyant provides word clouds, frequency trends, corpus readers, and other visualizations that complement the Word2Vec analysis.</p>
+<h2>Model Parameters</h2>
+<ul>
+<li><strong>Vector size</strong>: 100 dimensions</li>
+<li><strong>Window size</strong>: 5 words</li>
+<li><strong>Minimum word count</strong>: 5 occurrences</li>
+<li><strong>Training epochs</strong>: 10</li>
+</ul>
+<h2>Adding New Texts</h2>
+<ol>
+<li>Download or create a <code>.txt</code> file</li>
+<li>Place it in the <code>files/</code> directory</li>
+<li>Run <code>python3 texts_word2vec.py</code></li>
+<li>Select your new file from the list</li>
+</ol>
+<p>The program automatically strips Project Gutenberg headers/footers if present.</p>
+<h2>Customization</h2>
+<p>Modify parameters in the <code>train_word2vec()</code> function:</p>
+<pre><code class="language-python">model = train_word2vec(
+    sentences,
+    vector_size=100,  # Embedding dimensions
+    window=5,         # Context window size
+    min_count=5       # Minimum word frequency
+)
+</code></pre>
+<h2>Loading a Saved Model</h2>
+<pre><code class="language-python">from gensim.models import Word2Vec
+
+model = Word2Vec.load('plato_republic_word2vec.model')
+similar = model.wv.most_similar('justice', topn=10)
+</code></pre>
+<h2>Example Texts</h2>
+<p>You can download texts from <a href="https://www.gutenberg.org/">Project Gutenberg</a>:</p>
+<ul>
+<li>Philosophy: Plato's Republic, Aristotle's Ethics, Kant's Critique</li>
+<li>Literature: Shakespeare, Jane Austen, Charles Dickens</li>
+<li>Science: Darwin's Origin of Species, Newton's Principia</li>
+</ul>
+</body>
+</html>
