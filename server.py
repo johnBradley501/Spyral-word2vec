@@ -69,6 +69,11 @@ def network_data():
     return send_from_directory(".", "network_data.json")
 
 
+@app.route("/word2vec_client.js")
+def client_js():
+    return send_from_directory(".", "word2vec_client.js")
+
+
 # --------------------------------------------------------------------------- #
 # API endpoints
 # --------------------------------------------------------------------------- #
