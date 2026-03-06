@@ -25,6 +25,7 @@
  *   vocab(n=50)                     top vocabulary words
  *   vector(word)                    raw word vector
  *   network(nCenter=20, nSim=10)    word network data
+ *   drawNetwork(netData, w, h)      render D3 graph in Spyral (requires D3)
  */
 
 var _W2V_BASE = "http://localhost:5000";
@@ -244,5 +245,199 @@ async function network(nCenter, nSimilar) {
     return data;
 }
 
+/**
+ * Render the word network as an interactive D3 force-directed graph inside Spyral.
+ * D3 v7 must be loaded first:  await $.getScript("https://d3js.org/d3.v7.min.js");
+ *
+ * @param {object} netData  The return value of network(), or its .network property
+ * @param {number} [w=820]  Width of the SVG in pixels
+ * @param {number} [h=560]  Height of the SVG in pixels
+ *
+ * Example:
+ *   await $.getScript("https://d3js.org/d3.v7.min.js");
+ *   var net = await network();
+ *   await drawNetwork(net);
+ */
+async function drawNetwork(netData, w, h) {
+    var W = w || 820;
+    var H = h || 560;
+
+    // Accept either the full network() return value or just the inner network object
+    var data = (netData && netData.network) ? netData.network : netData;
+    if (!data || !data.nodes) {
+        show(_w2v_h("p", "<span style='color:red'>drawNetwork: no network data. Run network() first.</span>"));
+        return;
+    }
+
+    // Load D3 if not already present
+    if (typeof d3 === 'undefined') {
+        show(_w2v_h("p", "<em>Loading D3...</em>"));
+        await $.getScript("https://d3js.org/d3.v7.min.js");
+        await new Promise(function(r) { setTimeout(r, 100); });
+    }
+
+    var uid = "w2v_" + Date.now();
+
+    // ---- Build HTML shell ----
+    var btnStyle = "padding:4px 12px;margin-right:6px;cursor:pointer;border:1px solid #ccc;border-radius:3px;background:#fff;font-size:12px";
+    var html =
+        '<div id="' + uid + '" style="position:relative;font-family:sans-serif;user-select:none">' +
+            '<div style="margin-bottom:6px">' +
+                '<button id="' + uid + '_freeze" style="' + btnStyle + '">Freeze</button>' +
+                '<button id="' + uid + '_layout" style="' + btnStyle + '">Switch to Force Layout</button>' +
+                '<span id="' + uid + '_info" style="font-size:12px;color:#888"></span>' +
+            '</div>' +
+            '<svg id="' + uid + '_svg" width="' + W + '" height="' + H + '" ' +
+                'style="border:1px solid #ddd;border-radius:4px;background:#fafafa;display:block"></svg>' +
+            '<div id="' + uid + '_tip" style="position:absolute;background:rgba(0,0,0,0.78);' +
+                'color:#fff;padding:5px 10px;border-radius:4px;font-size:12px;' +
+                'pointer-events:none;display:none;z-index:10"></div>' +
+        '</div>';
+
+    show(html);
+
+    // Wait for the DOM to settle
+    await new Promise(function(r) { setTimeout(r, 150); });
+
+    // ---- State ----
+    var frozen = false;
+    var usePCA = true;
+    var simulation;
+
+    var nodes = data.nodes.map(function(n) { return Object.assign({}, n); });
+    var links = data.links.map(function(l) { return Object.assign({}, l); });
+
+    var svgEl  = document.getElementById(uid + '_svg');
+    var tipEl  = document.getElementById(uid + '_tip');
+    var infoEl = document.getElementById(uid + '_info');
+    var container = document.getElementById(uid);
+
+    infoEl.textContent = nodes.length + ' nodes · ' + links.length + ' links';
+
+    var svg = d3.select(svgEl);
+    var g = svg.append('g');
+
+    // Zoom
+    svg.call(d3.zoom()
+        .scaleExtent([0.1, 4])
+        .on('zoom', function(event) { g.attr('transform', event.transform); })
+    );
+
+    // ---- Render function ----
+    function render() {
+        g.selectAll('*').remove();
+
+        if (usePCA) {
+            nodes.forEach(function(n) {
+                if (n.px !== undefined) { n.x = n.px; n.y = n.py; n.fx = n.px; n.fy = n.py; }
+            });
+        } else {
+            nodes.forEach(function(n) { n.fx = null; n.fy = null; });
+        }
+
+        simulation = d3.forceSimulation(nodes)
+            .force('link', d3.forceLink(links).id(function(d) { return d.id; }).distance(60))
+            .force('charge', d3.forceManyBody().strength(usePCA ? -30 : -150))
+            .force('collision', d3.forceCollide().radius(20));
+
+        if (!usePCA) {
+            simulation
+                .force('center', d3.forceCenter(W / 2, H / 2))
+                .force('radial', d3.forceRadial(Math.min(W, H) / 3, W / 2, H / 2).strength(0.1));
+        }
+
+        var link = g.append('g').selectAll('line')
+            .data(links).join('line')
+            .attr('stroke', '#ccc')
+            .attr('stroke-opacity', 0.6)
+            .attr('stroke-width', function(d) { return Math.max(1, d.similarity * 3); });
+
+        var node = g.append('g').selectAll('g')
+            .data(nodes).join('g')
+            .style('cursor', 'pointer')
+            .call(d3.drag()
+                .on('start', function(event) {
+                    if (!event.active && !frozen) simulation.alphaTarget(0.3).restart();
+                    event.subject.fx = event.subject.x;
+                    event.subject.fy = event.subject.y;
+                })
+                .on('drag', function(event) {
+                    event.subject.fx = event.x;
+                    event.subject.fy = event.y;
+                })
+                .on('end', function(event) {
+                    if (!event.active && !frozen) simulation.alphaTarget(0);
+                    if (!frozen) { event.subject.fx = null; event.subject.fy = null; }
+                })
+            );
+
+        node.append('circle')
+            .attr('r', function(d) { return d.type === 'center' ? 10 : 7; })
+            .attr('fill', function(d) { return d.type === 'center' ? '#e67e22' : '#3498db'; })
+            .attr('stroke', '#fff')
+            .attr('stroke-width', 1.5);
+
+        node.append('text')
+            .text(function(d) { return d.id; })
+            .attr('dy', function(d) { return d.type === 'center' ? 20 : 17; })
+            .attr('text-anchor', 'middle')
+            .attr('font-size', '10px')
+            .attr('fill', '#333')
+            .style('pointer-events', 'none');
+
+        node.on('mouseover', function(event, d) {
+            var rect = container.getBoundingClientRect();
+            tipEl.style.left = (event.clientX - rect.left + 12) + 'px';
+            tipEl.style.top  = (event.clientY - rect.top  - 10) + 'px';
+            tipEl.innerHTML = '<strong>' + d.id + '</strong> &mdash; ' +
+                (d.type === 'center' ? 'hub word' : 'similar word');
+            tipEl.style.display = 'block';
+            link.attr('stroke', function(l) {
+                return (l.source.id === d.id || l.target.id === d.id) ? '#e67e22' : '#ccc';
+            }).attr('stroke-opacity', function(l) {
+                return (l.source.id === d.id || l.target.id === d.id) ? 1 : 0.15;
+            });
+        }).on('mousemove', function(event) {
+            var rect = container.getBoundingClientRect();
+            tipEl.style.left = (event.clientX - rect.left + 12) + 'px';
+            tipEl.style.top  = (event.clientY - rect.top  - 10) + 'px';
+        }).on('mouseout', function() {
+            tipEl.style.display = 'none';
+            link.attr('stroke', '#ccc').attr('stroke-opacity', 0.6);
+        });
+
+        simulation.on('tick', function() {
+            link
+                .attr('x1', function(d) { return d.source.x; })
+                .attr('y1', function(d) { return d.source.y; })
+                .attr('x2', function(d) { return d.target.x; })
+                .attr('y2', function(d) { return d.target.y; });
+            node.attr('transform', function(d) {
+                return 'translate(' + d.x + ',' + d.y + ')';
+            });
+        });
+
+        if (frozen) simulation.stop();
+    }
+
+    // ---- Button handlers ----
+    document.getElementById(uid + '_freeze').addEventListener('click', function() {
+        frozen = !frozen;
+        this.textContent = frozen ? 'Unfreeze' : 'Freeze';
+        if (simulation) {
+            if (frozen) simulation.stop();
+            else simulation.alpha(0.3).restart();
+        }
+    });
+
+    document.getElementById(uid + '_layout').addEventListener('click', function() {
+        usePCA = !usePCA;
+        this.textContent = usePCA ? 'Switch to Force Layout' : 'Switch to PCA Layout';
+        render();
+    });
+
+    render();
+}
+
 show(_w2v_h("p", "<strong>Word2Vec client loaded.</strong> Functions available: " +
-    "train, load, modelStatus, files, models, similar, analogy, concordance, themes, topWords, vocab, vector, network"));
+    "train, load, modelStatus, files, models, similar, analogy, concordance, themes, topWords, vocab, vector, network, drawNetwork"));
