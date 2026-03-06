@@ -8,16 +8,21 @@ A Python program that trains Word2Vec models on text files to explore semantic r
 - gensim
 - scikit-learn
 - numpy
+- flask
+- flask-cors
 
 Install dependencies:
 
 ```bash
-pip install gensim scikit-learn numpy
+pip install gensim scikit-learn numpy flask flask-cors
 ```
 
 ## Files
 
-- `texts_word2vec.py` - Main program
+- `texts_word2vec.py` - CLI program (interactive terminal mode)
+- `server.py` - Flask REST API server
+- `word2vec_client.js` - JavaScript client library for Spyral Notebooks
+- `network.html` - Interactive D3.js network visualization
 - `files/` - Directory containing text files to analyze
 - `*_word2vec.model` - Trained models (generated after running)
 
@@ -167,3 +172,115 @@ You can download texts from [Project Gutenberg](https://www.gutenberg.org/):
 - Philosophy: Plato's Republic, Aristotle's Ethics, Kant's Critique
 - Literature: Shakespeare, Jane Austen, Charles Dickens
 - Science: Darwin's Origin of Species, Newton's Principia
+
+---
+
+## Flask REST API Server
+
+`server.py` exposes all Word2Vec functionality as a local JSON API, allowing browser-based tools to query the model without using the terminal.
+
+### Starting the server
+
+```bash
+python server.py             # runs on http://localhost:5000
+python server.py --port 8080
+```
+
+The server also serves `network.html` at `/` and the Spyral client library at `/word2vec_client.js`.
+
+### API Endpoints
+
+| Method | Path | Body / Params | Description |
+|--------|------|---------------|-------------|
+| GET | `/api/files` | — | List `.txt` files in `files/` |
+| GET | `/api/models` | — | List saved `*_word2vec.model` files |
+| GET | `/api/status` | — | Current model name, vocab size, vector dims |
+| POST | `/api/train` | `{"file":"plato_republic.txt"}` | Load text, train model, save to disk |
+| POST | `/api/load` | `{"model":"plato_republic_word2vec.model"}` | Load a pre-trained model |
+| POST | `/api/similar` | `{"word":"justice","n":10}` | Most similar words |
+| POST | `/api/analogy` | `{"a":"man","b":"king","c":"woman","n":5}` | Word analogy |
+| GET | `/api/vector/<word>` | — | Full word vector as array |
+| POST | `/api/concordance` | `{"word":"justice","context_size":10}` | KWIC concordance lines |
+| POST | `/api/themes` | `{"n_clusters":10}` | K-means theme clusters |
+| GET | `/api/vocab` | `?n=50` | Top n vocabulary words |
+| GET | `/api/top` | `?n=20` | Top n content words (stopwords removed) |
+| GET | `/api/network` | `?n_center=20&n_similar=10` | Export network data and return JSON |
+
+All responses use the envelope `{"ok": true, "data": ...}` or `{"ok": false, "error": "..."}`.
+
+### Quick test with curl
+
+```bash
+# List available text files
+curl http://localhost:5000/api/files
+
+# Train a model
+curl -X POST http://localhost:5000/api/train \
+     -H "Content-Type: application/json" \
+     -d '{"file":"plato_republic.txt"}'
+
+# Find similar words
+curl -X POST http://localhost:5000/api/similar \
+     -H "Content-Type: application/json" \
+     -d '{"word":"justice","n":10}'
+```
+
+---
+
+## Spyral Notebook Integration
+
+`word2vec_client.js` is a JavaScript client library for use in [Voyant Tools Spyral Notebooks](https://voyant-tools.org/spyral/). It wraps the REST API in simple standalone functions that display formatted results using Spyral's `show()`.
+
+### Setup (paste into your first Spyral cell)
+
+```javascript
+await $.getScript("http://localhost:5000/word2vec_client.js");
+```
+
+### A Word2Vec Spyral Library
+
+A Word2Vec client library has been created that incorporates most of the functions and processes presented in `word2vec_client.js`. You can find it at [https://voyant-tools.org/spyral/johnBradley501@gh/Word2Vec/](https://voyant-tools.org/spyral/johnBradley501@gh/Word2Vec/). Import this to make use of the JavaScript client library.
+
+You can see an example of its use [here](https://voyant-tools.org/spyral/johnBradley501@gh/RepublicWord2Vec/)
+
+### Train or load a model
+
+```javascript
+await train("plato_republic.txt");
+// -- or --
+await load("plato_republic_word2vec.model");
+```
+
+### Available functions
+
+| Function | Description |
+|----------|-------------|
+| `train(filename)` | Train on a text file |
+| `load(modelName)` | Load a saved model |
+| `modelStatus()` | Show current model info |
+| `files()` | List available text files |
+| `models()` | List saved models |
+| `similar(word, n=10)` | Most similar words |
+| `analogy(a, b, c, n=5)` | Word analogy (a:b :: c:?) |
+| `concordance(word, context=10)` | Keyword-in-context lines |
+| `themes(nClusters=10)` | Thematic clusters |
+| `topWords(n=20)` | Top content words |
+| `vocab(n=50)` | Top vocabulary words |
+| `vector(word)` | Raw word vector |
+| `network(nCenter=20, nSimilar=10)` | Export network data |
+| `drawNetwork(netData, w, h)` | Render interactive D3 graph in Spyral |
+
+Each function displays its results as formatted HTML in the Spyral cell output area and also returns the raw data for further use.
+
+### Network visualization in Spyral
+
+```javascript
+// Load D3 once per session
+await $.getScript("https://d3js.org/d3.v7.min.js");
+
+// Generate and draw the network
+var net = await network();
+await drawNetwork(net);
+```
+
+The graph supports zoom, pan, drag, hover tooltips, and toggling between PCA and force-directed layouts.

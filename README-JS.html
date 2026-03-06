@@ -649,6 +649,67 @@ model.train(sentences);</code></pre>
             </section>
         </main>
 
+            <section>
+                <h2>Spyral Notebook Client</h2>
+                <p>
+                    <code>word2vec_client.js</code> is a companion JavaScript library for use in
+                    <a href="https://voyant-tools.org/spyral/" target="_blank">Voyant Tools Spyral Notebooks</a>.
+                    It connects to the Python Flask server (<code>server.py</code>) and exposes all Word2Vec
+                    functions as simple standalone calls that display formatted results via Spyral's <code>show()</code>.
+                </p>
+
+                <div class="info">
+                    <div class="info-title">Prerequisite</div>
+                    <p>The Python Flask server must be running: <code>python server.py</code></p>
+                </div>
+
+                <h3>Setup — one cell at the top of your notebook</h3>
+                <pre><code>await $.getScript("http://localhost:5000/word2vec_client.js");</code></pre>
+
+                <h3>Train or load, then query</h3>
+                <pre><code>await train("plato_republic.txt");
+
+await similar("justice");
+await concordance("justice");
+await themes(8);
+await topWords(20);</code></pre>
+
+                <h3>Available functions</h3>
+                <table class="command-table">
+                    <tr><th>Function</th><th>Description</th></tr>
+                    <tr><td><code>train(filename)</code></td><td>Train on a text file in files/</td></tr>
+                    <tr><td><code>load(modelName)</code></td><td>Load a saved model</td></tr>
+                    <tr><td><code>modelStatus()</code></td><td>Show current model info</td></tr>
+                    <tr><td><code>files()</code></td><td>List available text files</td></tr>
+                    <tr><td><code>models()</code></td><td>List saved models</td></tr>
+                    <tr><td><code>similar(word, n=10)</code></td><td>Most similar words</td></tr>
+                    <tr><td><code>analogy(a, b, c, n=5)</code></td><td>Word analogy (a:b :: c:?)</td></tr>
+                    <tr><td><code>concordance(word, context=10)</code></td><td>Keyword-in-context lines</td></tr>
+                    <tr><td><code>themes(nClusters=10)</code></td><td>Thematic clusters</td></tr>
+                    <tr><td><code>topWords(n=20)</code></td><td>Top content words (stopwords removed)</td></tr>
+                    <tr><td><code>vocab(n=50)</code></td><td>Top vocabulary words</td></tr>
+                    <tr><td><code>vector(word)</code></td><td>Raw word vector</td></tr>
+                    <tr><td><code>network(nCenter=20, nSimilar=10)</code></td><td>Export network data</td></tr>
+                    <tr><td><code>drawNetwork(netData, w, h)</code></td><td>Render interactive D3 graph in Spyral</td></tr>
+                </table>
+
+                <h3>Interactive network graph inside Spyral</h3>
+                <pre><code>await $.getScript("https://d3js.org/d3.v7.min.js");
+var net = await network();
+await drawNetwork(net);</code></pre>
+                <p>The graph renders directly in the Spyral cell output area with zoom, pan, drag, hover tooltips,
+                and a toggle between PCA-positioned and force-directed layouts.</p>
+
+                <div class="note">
+                    <div class="note-title">Why a Python server?</div>
+                    <p>The Spyral client uses the Python Flask server rather than the JavaScript Word2Vec implementation
+                    because gensim (Python) trains significantly faster and produces higher-quality vectors than the
+                    pure-JavaScript version. The client library handles all the HTTP communication invisibly.</p>
+                </div>
+            </section>
+
+        </main>
+
         <footer>
             <p>Text Word2Vec Analyzer - JavaScript Version</p>
             <p>Uses the same <code>files/</code> directory and <code>network.html</code> visualization as the Python version.</p>

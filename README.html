@@ -23,13 +23,18 @@
 <li>gensim</li>
 <li>scikit-learn</li>
 <li>numpy</li>
+<li>flask</li>
+<li>flask-cors</li>
 </ul>
 <p>Install dependencies:</p>
-<pre><code class="language-bash">pip install gensim scikit-learn numpy
+<pre><code class="language-bash">pip install gensim scikit-learn numpy flask flask-cors
 </code></pre>
 <h2>Files</h2>
 <ul>
-<li><code>texts_word2vec.py</code> - Main program</li>
+<li><code>texts_word2vec.py</code> - CLI program (interactive terminal mode)</li>
+<li><code>server.py</code> - Flask REST API server</li>
+<li><code>word2vec_client.js</code> - JavaScript client library for Spyral Notebooks</li>
+<li><code>network.html</code> - Interactive D3.js network visualization</li>
 <li><code>files/</code> - Directory containing text files to analyze</li>
 <li><code>*_word2vec.model</code> - Trained models (generated after running)</li>
 </ul>
@@ -189,5 +194,89 @@ similar = model.wv.most_similar('justice', topn=10)
 <li>Literature: Shakespeare, Jane Austen, Charles Dickens</li>
 <li>Science: Darwin's Origin of Species, Newton's Principia</li>
 </ul>
+
+<hr>
+
+<h2>Flask REST API Server</h2>
+<p><code>server.py</code> exposes all Word2Vec functionality as a local JSON API, allowing browser-based tools to query the model without using the terminal.</p>
+
+<h3>Starting the server</h3>
+<pre><code>python server.py             # runs on http://localhost:5000
+python server.py --port 8080</code></pre>
+<p>The server also serves <code>network.html</code> at <code>/</code> and the Spyral client library at <code>/word2vec_client.js</code>.</p>
+
+<h3>API Endpoints</h3>
+<table>
+<thead><tr><th>Method</th><th>Path</th><th>Body / Params</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>GET</td><td><code>/api/files</code></td><td>—</td><td>List .txt files in files/</td></tr>
+<tr><td>GET</td><td><code>/api/models</code></td><td>—</td><td>List saved model files</td></tr>
+<tr><td>GET</td><td><code>/api/status</code></td><td>—</td><td>Current model name, vocab size, vector dims</td></tr>
+<tr><td>POST</td><td><code>/api/train</code></td><td><code>{"file":"plato_republic.txt"}</code></td><td>Load text, train model, save to disk</td></tr>
+<tr><td>POST</td><td><code>/api/load</code></td><td><code>{"model":"plato_republic_word2vec.model"}</code></td><td>Load a pre-trained model</td></tr>
+<tr><td>POST</td><td><code>/api/similar</code></td><td><code>{"word":"justice","n":10}</code></td><td>Most similar words</td></tr>
+<tr><td>POST</td><td><code>/api/analogy</code></td><td><code>{"a":"man","b":"king","c":"woman","n":5}</code></td><td>Word analogy</td></tr>
+<tr><td>GET</td><td><code>/api/vector/&lt;word&gt;</code></td><td>—</td><td>Full word vector as array</td></tr>
+<tr><td>POST</td><td><code>/api/concordance</code></td><td><code>{"word":"justice","context_size":10}</code></td><td>KWIC concordance lines</td></tr>
+<tr><td>POST</td><td><code>/api/themes</code></td><td><code>{"n_clusters":10}</code></td><td>K-means theme clusters</td></tr>
+<tr><td>GET</td><td><code>/api/vocab</code></td><td><code>?n=50</code></td><td>Top n vocabulary words</td></tr>
+<tr><td>GET</td><td><code>/api/top</code></td><td><code>?n=20</code></td><td>Top n content words (stopwords removed)</td></tr>
+<tr><td>GET</td><td><code>/api/network</code></td><td><code>?n_center=20&amp;n_similar=10</code></td><td>Export network data and return JSON</td></tr>
+</tbody>
+</table>
+<p>All responses use the envelope <code>{"ok": true, "data": ...}</code> or <code>{"ok": false, "error": "..."}</code>.</p>
+
+<h3>Quick test with curl</h3>
+<pre><code>curl http://localhost:5000/api/files
+
+curl -X POST http://localhost:5000/api/train \
+     -H "Content-Type: application/json" \
+     -d '{"file":"plato_republic.txt"}'
+
+curl -X POST http://localhost:5000/api/similar \
+     -H "Content-Type: application/json" \
+     -d '{"word":"justice","n":10}'</code></pre>
+
+<hr>
+
+<h2>Spyral Notebook Integration</h2>
+<p><code>word2vec_client.js</code> is a JavaScript client library for use in <a href="https://voyant-tools.org/spyral/">Voyant Tools Spyral Notebooks</a>. It wraps the REST API in simple standalone functions that display formatted results using Spyral's <code>show()</code>.</p>
+
+<h3>Setup</h3>
+<pre><code>await $.getScript("http://localhost:5000/word2vec_client.js");</code></pre>
+
+<h3>Train or load a model</h3>
+<pre><code>await train("plato_republic.txt");
+// -- or --
+await load("plato_republic_word2vec.model");</code></pre>
+
+<h3>Available functions</h3>
+<table>
+<thead><tr><th>Function</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>train(filename)</code></td><td>Train on a text file</td></tr>
+<tr><td><code>load(modelName)</code></td><td>Load a saved model</td></tr>
+<tr><td><code>modelStatus()</code></td><td>Show current model info</td></tr>
+<tr><td><code>files()</code></td><td>List available text files</td></tr>
+<tr><td><code>models()</code></td><td>List saved models</td></tr>
+<tr><td><code>similar(word, n=10)</code></td><td>Most similar words</td></tr>
+<tr><td><code>analogy(a, b, c, n=5)</code></td><td>Word analogy (a:b :: c:?)</td></tr>
+<tr><td><code>concordance(word, context=10)</code></td><td>Keyword-in-context lines</td></tr>
+<tr><td><code>themes(nClusters=10)</code></td><td>Thematic clusters</td></tr>
+<tr><td><code>topWords(n=20)</code></td><td>Top content words</td></tr>
+<tr><td><code>vocab(n=50)</code></td><td>Top vocabulary words</td></tr>
+<tr><td><code>vector(word)</code></td><td>Raw word vector</td></tr>
+<tr><td><code>network(nCenter=20, nSimilar=10)</code></td><td>Export network data</td></tr>
+<tr><td><code>drawNetwork(netData, w, h)</code></td><td>Render interactive D3 graph in Spyral</td></tr>
+</tbody>
+</table>
+<p>Each function displays results as formatted HTML in the Spyral cell output area and also returns the raw data for further use.</p>
+
+<h3>Network visualization in Spyral</h3>
+<pre><code>await $.getScript("https://d3js.org/d3.v7.min.js");
+var net = await network();
+await drawNetwork(net);</code></pre>
+<p>The graph supports zoom, pan, drag, hover tooltips, and toggling between PCA and force-directed layouts.</p>
+
 </body>
 </html>
