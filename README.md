@@ -1,6 +1,12 @@
 # Text Word2Vec Analyzer
 
 A Python program that trains Word2Vec models on text files to explore semantic relationships between words.
+* The software started life as an exploratory tool to provide a CLI interface to create and interact with Word2Vec.  It was created by Geoffrey Rockwell using 
+Claude code.  The first part of this README page focuses on the use of this CLI interface.
+* John Bradley then used Claude code to transform the CLI interface into a tool suitable for use with Spyral by expressing its actions through an http API. The second part of this README file (starting with section *Flask REST API Server* describes how it operates.
+
+Claude Code created a JavaScript module to define functions for use in Spyral.  John Bradley has transferred this into a Spyral Notebook library file. URL pointers to it, and an example notebook
+that makes use of this Word2Vec server can be found in section *Spyral Notebook Integration* below.
 
 ## Requirements
 
